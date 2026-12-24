@@ -25,6 +25,12 @@
       "permanent": true
     }
   ],
+  "rewrites": [
+    {
+      "source": "/resume",
+      "destination": "/resume.pdf"
+    }
+  ],
   "headers": [
     {
       "source": "/(.*)",
@@ -56,6 +62,32 @@
         {
           "key": "Access-Control-Allow-Origin",
           "value": "https://www.calebwieman.com"
+        }
+      ]
+    },
+    {
+      "source": "/resume",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "application/pdf"
+        },
+        {
+          "key": "Content-Disposition",
+          "value": "inline; filename=\"Caleb-Wieman-Resume.pdf\""
+        }
+      ]
+    },
+    {
+      "source": "/resume.pdf",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "application/pdf"
+        },
+        {
+          "key": "Content-Disposition",
+          "value": "inline; filename=\"Caleb-Wieman-Resume.pdf\""
         }
       ]
     }
