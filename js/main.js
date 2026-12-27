@@ -491,6 +491,7 @@
     var btn = form.querySelector("button[type=submit]");
     var btnLabel = btn ? btn.querySelector(".btn__label") : null;
     var sending = false;
+    var lastAttempt = null;
 
     function val(n) { var el = form.elements[n]; return el ? el.value : ""; }
     function setStatus(msg, kind) {
@@ -516,6 +517,12 @@
         company: val("company")   // honeypot
       };
 
+      // Reuse the key only for retries of this exact, unconfirmed message.
+      var snapshot = JSON.stringify(payload);
+      if (!lastAttempt || lastAttempt.snapshot !== snapshot) {
+        lastAttempt = { snapshot: snapshot, id: window.crypto && window.crypto.randomUUID ? window.crypto.randomUUID() : null };
+      }
+      if (lastAttempt.id) payload.requestId = lastAttempt.id;
       sending = true;
       if (btn) btn.disabled = true;
       form.classList.add("is-sending");
@@ -526,11 +533,13 @@
       fetch("/api/contact", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        redirect: "error",
+        signal: window.AbortSignal && window.AbortSignal.timeout ? window.AbortSignal.timeout(15000) : undefined,
         body: JSON.stringify(payload)
       }).then(function (r) {
         return r.json().catch(function () { return {}; }).then(function (j) {
           return {
-            ok: r.ok && j && j.ok,
+            ok: r.status === 200 && !r.redirected && j && j.ok === true,
             status: r.status,
             code: j.code,
             // Vercel's WAF rate-limit deny action returns 403, not 429.
@@ -540,8 +549,16 @@
         });
       }).then(function (result) {
         if (result.ok) {
+          lastAttempt = null;
+          if (["name", "email", "message"].some(function (field) { return val(field) !== payload[field]; })) {
+            setStatus("Message sent. Your latest edits are still here and haven’t been sent.", "is-ok");
+            return;
+          }
           form.reset();
           setStatus("Message sent — I'll get back to you shortly.", "is-ok");
+        } else if (result.code === "autofill") {
+          form.elements.company.value = "";
+          setStatus("Autofill added an extra field. Review your message and send again, or email caleb@wiemansystems.com directly.", "is-error");
         } else if (result.rateLimited) {
           setStatus("Too many attempts. Please wait ten minutes, then try again, or email caleb@wiemansystems.com directly.", "is-error");
         } else if (result.code === "verification_failed" || result.status === 403) {
